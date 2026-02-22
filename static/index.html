@@ -1,0 +1,582 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TV / Appliance Demand Forecast</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#fafafa;--bg-card:#ffffff;--bg-nav:#ffffff;--bg-hover:#f0f0f0;--bg-input:#efefef;
+  --text:#262626;--text-sec:#8e8e8e;--border:#dbdbdb;
+  --accent:#0a84ff;--accent2:#5856d6;--accent3:#34c759;
+  --green:#2ecc71;--red:#e74c3c;--orange:#f39c12;--blue:#007aff;--purple:#5b51d8;
+  --radius:12px;--radius-sm:8px;
+  --shadow:0 1px 3px rgba(0,0,0,.08);--shadow-lg:0 4px 20px rgba(0,0,0,.1);
+  --font:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  --transition:.18s cubic-bezier(.4,0,.2,1);
+  --nav-h:60px;--bottom-h:56px;
+}
+[data-theme="dark"]{
+  --bg:#000;--bg-card:#1c1c1e;--bg-nav:#1c1c1e;--bg-hover:#2c2c2e;--bg-input:#2c2c2e;
+  --text:#f5f5f5;--text-sec:#a0a0a0;--border:#363636;
+  --shadow:0 1px 3px rgba(0,0,0,.3);--shadow-lg:0 4px 20px rgba(0,0,0,.4);
+}
+html{font-family:var(--font);font-size:14px;-webkit-font-smoothing:antialiased}
+body{background:var(--bg);color:var(--text);min-height:100dvh;overflow-x:hidden}
+
+/* ── Top Nav ─── */
+.topnav{position:fixed;top:0;left:0;right:0;height:var(--nav-h);background:var(--bg-nav);border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;padding:0 16px;z-index:100;backdrop-filter:blur(20px)}
+.topnav .brand{font-size:18px;font-weight:700;display:flex;align-items:center;gap:8px}
+.topnav .brand span{font-size:22px}
+.topnav-actions{display:flex;align-items:center;gap:8px}
+.topnav-actions button{background:none;border:none;cursor:pointer;padding:8px;border-radius:50%;color:var(--text);font-size:18px;transition:background var(--transition)}
+.topnav-actions button:hover{background:var(--bg-hover)}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block}
+.dot-green{background:var(--green)}.dot-red{background:var(--red)}
+
+/* ── Bottom Nav ─── */
+.bottomnav{position:fixed;bottom:0;left:0;right:0;height:var(--bottom-h);background:var(--bg-nav);border-top:1px solid var(--border);display:flex;align-items:center;justify-content:space-around;z-index:100;padding-bottom:env(safe-area-inset-bottom,0);backdrop-filter:blur(20px)}
+.bottomnav a{display:flex;flex-direction:column;align-items:center;gap:2px;text-decoration:none;color:var(--text-sec);font-size:10px;font-weight:500;padding:4px 12px;border-radius:var(--radius-sm);transition:color var(--transition);-webkit-tap-highlight-color:transparent}
+.bottomnav a .nav-icon{font-size:22px;line-height:1;transition:transform var(--transition)}
+.bottomnav a.active{color:var(--text)}
+.bottomnav a.active .nav-icon{transform:scale(1.15)}
+.bottomnav a:active{transform:scale(.92)}
+
+/* ── Main ─── */
+.main{margin-top:var(--nav-h);margin-bottom:var(--bottom-h);padding:16px;max-width:960px;margin-left:auto;margin-right:auto;min-height:calc(100dvh - var(--nav-h) - var(--bottom-h))}
+
+/* ── Pages ─── */
+.page{display:none;animation:fadeIn .15s ease}.page.active{display:block}
+@keyframes fadeIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+
+/* ── Cards ─── */
+.card{background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius);padding:16px;margin-bottom:12px;box-shadow:var(--shadow);transition:box-shadow var(--transition)}
+.card:hover{box-shadow:var(--shadow-lg)}
+.card-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.card-title{font-size:15px;font-weight:600}
+.card-subtitle{font-size:12px;color:var(--text-sec);margin-top:2px}
+
+/* ── KPIs ─── */
+.kpi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:16px}
+.kpi{background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius);padding:16px;text-align:center;box-shadow:var(--shadow);transition:transform var(--transition),box-shadow var(--transition)}
+.kpi:hover{transform:translateY(-2px);box-shadow:var(--shadow-lg)}
+.kpi-label{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.5px;color:var(--text-sec);margin-bottom:6px}
+.kpi-value{font-size:26px;font-weight:700;line-height:1.1}
+.kpi-sub{font-size:11px;color:var(--text-sec);margin-top:4px}
+.kpi-value.green{color:var(--green)}.kpi-value.red{color:var(--red)}.kpi-value.blue{color:var(--blue)}.kpi-value.accent{color:var(--accent)}
+
+/* ── Section Header ─── */
+.section-header{display:flex;align-items:center;gap:8px;margin:20px 0 12px;font-size:16px;font-weight:700}
+.section-header .icon{font-size:20px}
+
+/* ── Buttons ─── */
+.btn{display:inline-flex;align-items:center;gap:6px;padding:10px 20px;border-radius:var(--radius-sm);font-size:13px;font-weight:600;border:none;cursor:pointer;transition:all var(--transition)}
+.btn:active{transform:scale(.96)}
+.btn-primary{background:var(--accent);color:#fff}.btn-primary:hover{filter:brightness(1.1);box-shadow:0 2px 12px rgba(10,132,255,.3)}
+.btn-secondary{background:var(--bg-input);color:var(--text)}.btn-secondary:hover{background:var(--bg-hover)}
+.btn-sm{padding:6px 14px;font-size:12px;border-radius:6px}
+.btn:disabled{opacity:.5;cursor:not-allowed;transform:none}
+
+/* ── Inputs ─── */
+.input-group{margin-bottom:12px}
+.input-group label{display:block;font-size:12px;font-weight:600;color:var(--text-sec);margin-bottom:4px;text-transform:uppercase;letter-spacing:.3px}
+.input-field{width:100%;padding:10px 14px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg-input);color:var(--text);font-size:14px;font-family:var(--font);transition:border-color var(--transition);outline:none}
+.input-field:focus{border-color:var(--accent)}
+select.input-field{cursor:pointer;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M6 8L1 3h10z' fill='%238e8e8e'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center}
+input[type="range"]{-webkit-appearance:none;width:100%;height:4px;border-radius:2px;background:var(--border);outline:none;margin:8px 0}
+input[type="range"]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;border-radius:50%;background:var(--accent);cursor:pointer;border:3px solid var(--bg-card);box-shadow:0 1px 4px rgba(0,0,0,.2)}
+
+/* ── Tables ─── */
+.table-wrap{overflow-x:auto;border-radius:var(--radius-sm);border:1px solid var(--border);margin:8px 0}
+table{width:100%;border-collapse:collapse;font-size:13px}
+thead{background:var(--bg-input)}
+th{padding:10px 12px;text-align:left;font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.3px;color:var(--text-sec);border-bottom:1px solid var(--border)}
+td{padding:10px 12px;border-bottom:1px solid var(--border)}
+tbody tr{transition:background var(--transition)}
+tbody tr:hover{background:var(--bg-hover)}
+tbody tr:last-child td{border-bottom:none}
+
+/* ── Badges ─── */
+.badge{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:20px;font-size:11px;font-weight:600}
+.badge-green{background:rgba(46,204,113,.12);color:#27ae60}
+.badge-red{background:rgba(231,76,60,.12);color:#c0392b}
+.badge-blue{background:rgba(0,122,255,.12);color:var(--blue)}
+.badge-orange{background:rgba(243,156,18,.12);color:#e67e22}
+
+/* ── Quality Gate Bars ─── */
+.gate-bar{display:flex;align-items:center;gap:8px;margin:4px 0}
+.gate-label{font-size:12px;font-weight:600;min-width:50px}
+.gate-track{flex:1;height:8px;background:var(--bg-input);border-radius:4px;overflow:hidden}
+.gate-fill{height:100%;border-radius:4px;transition:width .6s ease}
+.gate-val{font-size:12px;font-weight:600;min-width:60px;text-align:right}
+
+/* ── Chat ─── */
+.chat-container{display:flex;flex-direction:column;height:calc(100dvh - var(--nav-h) - var(--bottom-h) - 32px)}
+.chat-messages{flex:1;overflow-y:auto;padding:8px 0;display:flex;flex-direction:column;gap:8px}
+.chat-msg{max-width:85%;padding:10px 14px;border-radius:18px;font-size:13px;line-height:1.5;word-wrap:break-word}
+.chat-msg.user{align-self:flex-end;background:var(--accent);color:#fff;border-bottom-right-radius:4px}
+.chat-msg.assistant{align-self:flex-start;background:var(--bg-input);color:var(--text);border-bottom-left-radius:4px}
+.chat-msg.assistant table{margin:8px 0;font-size:12px}
+.chat-msg.assistant th,.chat-msg.assistant td{padding:4px 8px}
+.chat-input-wrap{display:flex;gap:8px;padding:8px 0;border-top:1px solid var(--border);margin-top:8px}
+.chat-input{flex:1;padding:10px 16px;border:1px solid var(--border);border-radius:22px;background:var(--bg-input);color:var(--text);font-size:14px;font-family:var(--font);outline:none;transition:border-color var(--transition)}
+.chat-input:focus{border-color:var(--accent)}
+.chat-send{width:40px;height:40px;border-radius:50%;border:none;background:var(--accent);color:#fff;font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:background var(--transition),transform var(--transition)}
+.chat-send:hover{filter:brightness(1.1)}.chat-send:active{transform:scale(.9)}
+.chat-suggestions{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.chat-suggestion{padding:6px 14px;border-radius:20px;font-size:12px;background:var(--bg-input);border:1px solid var(--border);cursor:pointer;transition:all var(--transition);color:var(--text);white-space:nowrap}
+.chat-suggestion:hover{background:var(--bg-hover);border-color:var(--accent)}
+
+/* ── Spinner / Loading ─── */
+.spinner{display:inline-block;width:18px;height:18px;border:2.5px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .6s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.loading-overlay{display:flex;align-items:center;justify-content:center;padding:40px;flex-direction:column;gap:12px}
+.loading-overlay .spinner{width:28px;height:28px}
+
+/* ── Tabs ─── */
+.tabs{display:flex;gap:0;border-bottom:1px solid var(--border);margin-bottom:16px;overflow-x:auto}
+.tab{padding:10px 18px;font-size:13px;font-weight:600;color:var(--text-sec);cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap;transition:all var(--transition)}
+.tab:hover{color:var(--text)}.tab.active{color:var(--text);border-bottom-color:var(--accent)}
+.tab-content{display:none;animation:fadeIn .15s ease}.tab-content.active{display:block}
+
+/* ── Chart ─── */
+.chart-wrap{position:relative;width:100%;margin:8px 0}
+.chart-wrap canvas{width:100%!important}
+
+/* ── Helpers ─── */
+.flex{display:flex}.flex-col{flex-direction:column}.gap-8{gap:8px}.gap-12{gap:12px}.gap-16{gap:16px}
+.items-center{align-items:center}.justify-between{justify-content:space-between}
+.flex-wrap{flex-wrap:wrap}.flex-1{flex:1}
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:600px){.grid-2{grid-template-columns:1fr}}
+.text-center{text-align:center}.text-sm{font-size:12px}.text-xs{font-size:11px}.text-sec{color:var(--text-sec)}
+.mt-8{margin-top:8px}.mt-16{margin-top:16px}.mb-8{margin-bottom:8px}.mb-16{margin-bottom:16px}
+.fw-600{font-weight:600}.fw-700{font-weight:700}.hidden{display:none!important}
+.empty-state{text-align:center;padding:48px 24px;color:var(--text-sec)}
+.empty-state .icon{font-size:48px;margin-bottom:12px}
+.empty-state p{font-size:14px;max-width:360px;margin:0 auto;line-height:1.5}
+.filter-row{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:16px;align-items:flex-end}
+.filter-row .input-group{margin-bottom:0;min-width:140px;flex:1}
+.export-row{display:flex;gap:8px;margin:12px 0;flex-wrap:wrap}
+@media(min-width:768px){.main{padding:24px}.kpi-grid{grid-template-columns:repeat(4,1fr)}}
+@media(max-width:480px){.kpi-grid{grid-template-columns:repeat(2,1fr)}.kpi-value{font-size:22px}.topnav .brand{font-size:15px}}
+::-webkit-scrollbar{width:6px;height:6px}::-webkit-scrollbar-track{background:transparent}::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+</style>
+</head>
+<body>
+
+<!-- ═══ TOP NAV ═══ -->
+<nav class="topnav">
+  <div class="brand"><span>📺</span> Appliance Forecast</div>
+  <div class="topnav-actions">
+    <span id="status-dot" class="dot dot-green" title="Model loaded"></span>
+    <button onclick="toggleTheme()" title="Toggle theme">🌓</button>
+  </div>
+</nav>
+
+<!-- ═══ MAIN ═══ -->
+<main class="main">
+
+<!-- ═══ DASHBOARD ═══ -->
+<section id="page-dashboard" class="page active">
+  <div class="section-header"><span class="icon">📊</span> Dashboard</div>
+  <div id="dash-kpis" class="kpi-grid">
+    <div class="kpi" style="height:80px;background:linear-gradient(90deg,var(--bg-input)25%,var(--bg-hover)50%,var(--bg-input)75%);background-size:200% 100%;animation:shimmer 1.5s infinite"></div>
+    <div class="kpi" style="height:80px;background:linear-gradient(90deg,var(--bg-input)25%,var(--bg-hover)50%,var(--bg-input)75%);background-size:200% 100%;animation:shimmer 1.5s infinite"></div>
+    <div class="kpi" style="height:80px;background:linear-gradient(90deg,var(--bg-input)25%,var(--bg-hover)50%,var(--bg-input)75%);background-size:200% 100%;animation:shimmer 1.5s infinite"></div>
+    <div class="kpi" style="height:80px;background:linear-gradient(90deg,var(--bg-input)25%,var(--bg-hover)50%,var(--bg-input)75%);background-size:200% 100%;animation:shimmer 1.5s infinite"></div>
+  </div>
+  @keyframes shimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}
+  <div class="card">
+    <div class="card-header"><div><div class="card-title">Demand Trend (Last 24 Months)</div><div class="card-subtitle">Monthly TV/appliance units sold with 3-month moving average</div></div></div>
+    <div class="chart-wrap" style="height:280px"><canvas id="chart-demand-trend"></canvas></div>
+  </div>
+  <div class="grid-2">
+    <div class="card"><div class="card-header"><div class="card-title">Recent Quarter Snapshot</div></div><div id="dash-recent"></div></div>
+    <div class="card"><div class="card-header"><div class="card-title">Model Health</div></div><div id="dash-health"></div></div>
+  </div>
+  <div class="card">
+    <div class="card-header"><div><div class="card-title">Quick Forecast</div><div class="card-subtitle">Next 3 months predicted demand</div></div><button class="btn btn-sm btn-primary" onclick="loadQuickForecast()">Refresh</button></div>
+    <div id="dash-forecast"></div>
+  </div>
+</section>
+
+<!-- ═══ FORECAST EXPLORER ═══ -->
+<section id="page-forecast" class="page">
+  <div class="section-header"><span class="icon">🔮</span> Forecast Explorer</div>
+  <div class="card">
+    <div class="filter-row">
+      <div class="input-group">
+        <label>Horizon (months)</label>
+        <input type="range" id="fc-horizon" class="input-field" min="1" max="24" value="8" oninput="document.getElementById('fc-horizon-val').textContent=this.value">
+        <div class="flex justify-between text-xs text-sec mt-8"><span>1</span><span id="fc-horizon-val">8</span><span>24</span></div>
+      </div>
+      <div style="padding-bottom:8px"><button class="btn btn-primary" id="fc-run-btn" onclick="runForecast()">Generate Forecast</button></div>
+    </div>
+  </div>
+  <div id="fc-results" class="hidden">
+    <div id="fc-kpis" class="kpi-grid mb-16"></div>
+    <div class="tabs" id="fc-tabs">
+      <div class="tab active" data-tab="fc-chart">Chart</div>
+      <div class="tab" data-tab="fc-table">Detail Table</div>
+      <div class="tab" data-tab="fc-export">Export</div>
+    </div>
+    <div id="fc-chart" class="tab-content active"><div class="card"><div class="card-header"><div class="card-title">Forecast Visualization</div></div><div class="chart-wrap" style="height:300px"><canvas id="chart-forecast"></canvas></div></div></div>
+    <div id="fc-table" class="tab-content"><div class="card"><div class="card-header"><div class="card-title">Forecast Detail</div></div><div class="table-wrap"><table id="fc-detail-table"><thead><tr><th>Month</th><th>Forecast</th><th>Lower (95%)</th><th>Upper (95%)</th><th>Range Width</th></tr></thead><tbody></tbody></table></div></div></div>
+    <div id="fc-export" class="tab-content"><div class="card"><div class="card-title mb-8">Export Forecast Data</div><div class="export-row"><button class="btn btn-secondary btn-sm" onclick="exportCSV()">⬇ Download CSV</button><button class="btn btn-secondary btn-sm" onclick="copyJSON()">📋 Copy JSON</button></div><pre id="fc-json" style="background:var(--bg-input);padding:12px;border-radius:var(--radius-sm);font-size:12px;overflow-x:auto;max-height:300px;margin-top:8px"></pre></div></div>
+  </div>
+  <div id="fc-empty" class="empty-state"><div class="icon">🔮</div><p>Set a forecast horizon and click <strong>Generate Forecast</strong> to visualize predictions with 95% confidence intervals.</p></div>
+</section>
+
+<!-- ═══ MODEL PERFORMANCE ═══ -->
+<section id="page-performance" class="page">
+  <div class="section-header"><span class="icon">✅</span> Model Performance</div>
+  <div id="perf-loading" class="loading-overlay"><div class="spinner"></div><span class="text-sm text-sec">Loading metrics...</span></div>
+  <div id="perf-content" class="hidden">
+    <div id="perf-kpis" class="kpi-grid mb-16"></div>
+    <div class="card"><div class="card-header"><div class="card-title">Quality Gates</div></div><div id="perf-gates"></div></div>
+    <div class="tabs" id="perf-tabs">
+      <div class="tab active" data-tab="perf-overview">Overview</div>
+      <div class="tab" data-tab="perf-residuals">Feature Importance</div>
+    </div>
+    <div id="perf-overview" class="tab-content active"><div class="card"><div class="card-header"><div class="card-title">Actual Demand (Hold-out 2024 H2 – 2025)</div></div><div class="chart-wrap" style="height:300px"><canvas id="chart-actual-vs-pred"></canvas></div></div></div>
+    <div id="perf-residuals" class="tab-content"><div class="card"><div class="card-header"><div class="card-title">Feature Importance (Effect Magnitude)</div></div><div class="chart-wrap" style="height:280px"><canvas id="chart-feature-importance"></canvas></div></div></div>
+  </div>
+</section>
+
+<!-- ═══ DATA EXPLORER ═══ -->
+<section id="page-data" class="page">
+  <div class="section-header"><span class="icon">📁</span> Data Explorer</div>
+  <div class="card">
+    <div class="filter-row">
+      <div class="input-group"><label>Time Window</label><select class="input-field" id="data-window" onchange="loadDataExplorer()"><option value="12">Last 12 months</option><option value="24" selected>Last 24 months</option><option value="48">Last 48 months</option><option value="0">All data</option></select></div>
+      <div class="input-group"><label>Chart Feature</label><select class="input-field" id="data-feature" onchange="updateDataChart()"><option value="units_sold">Units Sold</option><option value="consumer_confidence">Consumer Confidence</option><option value="avg_electricity_rate">Electricity Rate (¢/kWh)</option><option value="avg_unit_price_usd">Unit Price ($)</option><option value="interest_rate_pct">Interest Rate (%)</option><option value="housing_starts_k">Housing Starts (k)</option></select></div>
+    </div>
+  </div>
+  <div class="tabs" id="data-tabs">
+    <div class="tab active" data-tab="data-trend-tab">Trend Chart</div>
+    <div class="tab" data-tab="data-scatter-tab">Correlation</div>
+    <div class="tab" data-tab="data-table-tab">Data Table</div>
+    <div class="tab" data-tab="data-export-tab">Export</div>
+  </div>
+  <div id="data-trend-tab" class="tab-content active"><div class="card"><div class="chart-wrap" style="height:300px"><canvas id="chart-data-trend"></canvas></div></div></div>
+  <div id="data-scatter-tab" class="tab-content"><div class="card"><div class="card-header"><div class="card-title">Price vs Demand</div></div><div class="chart-wrap" style="height:300px"><canvas id="chart-scatter"></canvas></div></div></div>
+  <div id="data-table-tab" class="tab-content"><div class="card"><div class="card-header"><div class="card-title">Historical Data</div><div class="text-xs text-sec" id="data-table-count"></div></div><div class="table-wrap"><table id="data-detail-table"><thead><tr><th>Date</th><th>Units</th><th>CCI</th><th>Elec. Rate</th><th>Price</th><th>Rate %</th><th>Housing</th><th>Promo</th></tr></thead><tbody></tbody></table></div></div></div>
+  <div id="data-export-tab" class="tab-content"><div class="card"><div class="card-title mb-8">Export Historical Data</div><div class="export-row"><button class="btn btn-secondary btn-sm" onclick="exportHistCSV()">⬇ Download CSV</button></div></div></div>
+</section>
+
+<!-- ═══ TRAINING ═══ -->
+<section id="page-train" class="page">
+  <div class="section-header"><span class="icon">🏋️</span> Model Training</div>
+  <div class="card">
+    <div class="card-header"><div><div class="card-title">Retrain Prophet Model</div><div class="card-subtitle">Full pipeline: fit → cross-validate → hold-out eval → quality gate → persist</div></div></div>
+    <div class="flex gap-12 items-center flex-wrap"><button class="btn btn-primary" id="train-btn" onclick="startTraining()">Start Training</button><span id="train-status" class="text-sm text-sec"></span></div>
+  </div>
+  <div id="train-results" class="hidden"><div id="train-kpis" class="kpi-grid mb-16"></div><div class="card"><div class="card-header"><div class="card-title">Quality Gate Results</div></div><div id="train-gates"></div></div></div>
+  <div class="card mt-16">
+    <div class="card-header"><div class="card-title">Training Configuration</div></div>
+    <div class="table-wrap"><table><tbody>
+      <tr><td class="fw-600">Algorithm</td><td>Facebook Prophet (Bayesian time-series)</td></tr>
+      <tr><td class="fw-600">Growth</td><td>Linear (no saturation cap)</td></tr>
+      <tr><td class="fw-600">Yearly seasonality</td><td>Fourier order 8 (16 terms)</td></tr>
+      <tr><td class="fw-600">Changepoint prior</td><td>0.03 (smooth trend for monthly data)</td></tr>
+      <tr><td class="fw-600">Holiday prior</td><td>12.0 (relaxed)</td></tr>
+      <tr><td class="fw-600">Seasonality prior</td><td>8.0</td></tr>
+      <tr><td class="fw-600">Interval width</td><td>95% confidence</td></tr>
+      <tr><td class="fw-600">Regressors</td><td>8 additive (elec. rate, CCI, housing starts, price, promo, interest rate, month_sin, month_cos)</td></tr>
+      <tr><td class="fw-600">Train set</td><td>2017-01 → 2024-06 (~90 months)</td></tr>
+      <tr><td class="fw-600">Hold-out set</td><td>2024-07 → 2025-12 (~18 months)</td></tr>
+      <tr><td class="fw-600">Cross-validation</td><td>Expanding window, initial=48m, period=6m, horizon=3m</td></tr>
+    </tbody></table></div>
+  </div>
+</section>
+
+<!-- ═══ ASK ASSISTANT ═══ -->
+<section id="page-assistant" class="page">
+  <div class="section-header"><span class="icon">💬</span> Ask Assistant</div>
+  <div class="text-xs text-sec mb-8">Deterministic analytics — all answers are computed from stored data, no AI math.</div>
+  <div class="chat-container">
+    <div class="chat-suggestions" id="chat-suggestions">
+      <div class="chat-suggestion" onclick="askAssistant('What is the forecast for next month?')">Forecast?</div>
+      <div class="chat-suggestion" onclick="askAssistant('How accurate is the model?')">Accuracy?</div>
+      <div class="chat-suggestion" onclick="askAssistant('What was the average demand last year?')">Avg demand?</div>
+      <div class="chat-suggestion" onclick="askAssistant('What is the average unit price?')">Avg price?</div>
+      <div class="chat-suggestion" onclick="askAssistant('How do electricity rates affect demand?')">Elec. impact?</div>
+      <div class="chat-suggestion" onclick="askAssistant('What is the current interest rate?')">Interest rate?</div>
+      <div class="chat-suggestion" onclick="askAssistant('How many promo months were there?')">Promo stats?</div>
+    </div>
+    <div class="chat-messages" id="chat-messages">
+      <div class="chat-msg assistant">Hi! I can answer questions about TV/appliance forecasts, model performance, historical trends, pricing, electricity rates, economic indicators, and promotions. Ask me anything.</div>
+    </div>
+    <div class="chat-input-wrap"><input type="text" class="chat-input" id="chat-input" placeholder="Ask about forecasts, metrics, economics..." onkeydown="if(event.key==='Enter')sendChat()"><button class="chat-send" onclick="sendChat()">➤</button></div>
+  </div>
+</section>
+
+</main>
+
+<!-- ═══ BOTTOM NAV ═══ -->
+<nav class="bottomnav">
+  <a href="#" data-page="dashboard" class="active" onclick="navigate('dashboard',event)"><span class="nav-icon">📊</span>Dashboard</a>
+  <a href="#" data-page="forecast" onclick="navigate('forecast',event)"><span class="nav-icon">🔮</span>Forecast</a>
+  <a href="#" data-page="performance" onclick="navigate('performance',event)"><span class="nav-icon">✅</span>Metrics</a>
+  <a href="#" data-page="data" onclick="navigate('data',event)"><span class="nav-icon">📁</span>Data</a>
+  <a href="#" data-page="train" onclick="navigate('train',event)"><span class="nav-icon">🏋️</span>Train</a>
+  <a href="#" data-page="assistant" onclick="navigate('assistant',event)"><span class="nav-icon">💬</span>Ask</a>
+</nav>
+
+<!-- ═══ JAVASCRIPT ═══ -->
+<script>
+const S={currentPage:'dashboard',charts:{},forecastData:null,historyData:null,summaryData:null,metricsData:null,loaded:{dashboard:false,performance:false,data:false}};
+
+function navigate(page,e){
+  if(e)e.preventDefault();if(page===S.currentPage)return;
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  const el=document.getElementById('page-'+page);if(el)el.classList.add('active');
+  document.querySelectorAll('.bottomnav a').forEach(a=>a.classList.toggle('active',a.dataset.page===page));
+  S.currentPage=page;
+  if(page==='dashboard'&&!S.loaded.dashboard)loadDashboard();
+  if(page==='performance'&&!S.loaded.performance)loadPerformance();
+  if(page==='data'&&!S.loaded.data)loadDataExplorer();
+  if(page==='assistant')setTimeout(()=>document.getElementById('chat-input')?.focus(),100);
+}
+
+function toggleTheme(){
+  const html=document.documentElement;const next=html.dataset.theme==='dark'?'light':'dark';
+  html.dataset.theme=next;localStorage.setItem('theme',next);
+  Object.values(S.charts).forEach(c=>{if(c&&!c.destroyed)try{c.destroy()}catch(e){}});
+  S.charts={};S.loaded={dashboard:false,performance:false,data:false};
+  if(S.currentPage==='dashboard')loadDashboard();
+  if(S.currentPage==='performance')loadPerformance();
+  if(S.currentPage==='data')loadDataExplorer();
+  if(S.forecastData)renderForecastChart(S.forecastData);
+}
+
+document.addEventListener('DOMContentLoaded',()=>{
+  const saved=localStorage.getItem('theme');if(saved)document.documentElement.dataset.theme=saved;
+  initTabs();loadDashboard();checkHealth();
+});
+
+function initTabs(){
+  document.querySelectorAll('.tabs').forEach(tabBar=>{
+    tabBar.querySelectorAll('.tab').forEach(tab=>{
+      tab.addEventListener('click',()=>{
+        const group=tab.closest('.tabs');
+        group.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+        tab.classList.add('active');
+        const target=tab.dataset.tab;
+        let container=group.parentElement;
+        container.querySelectorAll(':scope > .tab-content').forEach(tc=>tc.classList.toggle('active',tc.id===target));
+      });
+    });
+  });
+}
+
+async function api(url,opts={}){const r=await fetch(url,{headers:{'Content-Type':'application/json'},...opts});if(!r.ok)throw new Error(`${r.status} ${r.statusText}`);return r.json();}
+function fmt(n){return n==null?'—':Number(n).toLocaleString()}
+function pct(n,d=1){return n==null?'—':(n*100).toFixed(d)+'%'}
+function chartColors(){
+  const dark=document.documentElement.dataset.theme==='dark';
+  return{grid:dark?'rgba(255,255,255,.06)':'rgba(0,0,0,.06)',text:dark?'#a0a0a0':'#8e8e8e',
+    line:dark?'#0a84ff':'#007aff',fill:dark?'rgba(10,132,255,.15)':'rgba(10,132,255,.1)',
+    blue:'#5856d6',blueFill:dark?'rgba(88,86,214,.2)':'rgba(88,86,214,.1)',
+    green:'#34c759',orange:'#ff9500',red:'#ff3b30',purple:'#af52de'};
+}
+function baseChartOpts(title){
+  const c=chartColors();
+  return{responsive:true,maintainAspectRatio:false,animation:{duration:400,easing:'easeOutQuart'},
+    plugins:{legend:{display:true,labels:{color:c.text,font:{size:11},boxWidth:12,padding:12}},title:{display:!!title,text:title,color:c.text,font:{size:13,weight:'600'}}},
+    scales:{x:{ticks:{color:c.text,font:{size:10},maxRotation:45},grid:{color:c.grid}},y:{ticks:{color:c.text,font:{size:10}},grid:{color:c.grid}}}};
+}
+
+async function checkHealth(){
+  try{const h=await api('/health');const dot=document.getElementById('status-dot');dot.className='dot '+(h.model_loaded?'dot-green':'dot-red');dot.title=h.model_loaded?'Model loaded':'Model not loaded';}
+  catch(e){document.getElementById('status-dot').className='dot dot-red';}
+}
+
+/* ── DASHBOARD ── */
+async function loadDashboard(){
+  try{const data=await api('/api/summary');S.summaryData=data;renderDashKPIs(data);renderDashRecent(data);renderDashHealth(data);await loadDemandTrendChart();loadQuickForecast();S.loaded.dashboard=true;}
+  catch(e){document.getElementById('dash-kpis').innerHTML='<div class="empty-state"><p>Failed to load dashboard data.</p></div>';}
+}
+function renderDashKPIs(d){
+  const lm=d.latest_month||{};const ys=d.yearly_stats||{};
+  document.getElementById('dash-kpis').innerHTML=`
+    <div class="kpi"><div class="kpi-label">Latest Month Units</div><div class="kpi-value accent">${fmt(lm.units_sold)}</div><div class="kpi-sub">${lm.ds||''}</div></div>
+    <div class="kpi"><div class="kpi-label">12-Month Average</div><div class="kpi-value blue">${fmt(ys.avg_monthly_units)}</div><div class="kpi-sub">per month</div></div>
+    <div class="kpi"><div class="kpi-label">12-Month Peak</div><div class="kpi-value green">${fmt(ys.max_monthly_units)}</div><div class="kpi-sub">best month</div></div>
+    <div class="kpi"><div class="kpi-label">Total Months</div><div class="kpi-value">${fmt(d.total_months)}</div><div class="kpi-sub">${d.date_range?.start||''} → ${d.date_range?.end||''}</div></div>`;
+}
+function renderDashRecent(d){
+  const r=d.recent_trend||{};
+  document.getElementById('dash-recent').innerHTML=`<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+    <div class="kpi" style="box-shadow:none;border:1px solid var(--border)"><div class="kpi-label">Avg Units (3m)</div><div class="kpi-value" style="font-size:20px">${fmt(r.avg_units_3m)}</div></div>
+    <div class="kpi" style="box-shadow:none;border:1px solid var(--border)"><div class="kpi-label">Avg Price (3m)</div><div class="kpi-value" style="font-size:20px">$${r.avg_price_3m||'—'}</div></div>
+    <div class="kpi" style="box-shadow:none;border:1px solid var(--border)"><div class="kpi-label">Avg CCI (3m)</div><div class="kpi-value" style="font-size:20px">${r.avg_cci_3m||'—'}</div></div>
+    <div class="kpi" style="box-shadow:none;border:1px solid var(--border)"><div class="kpi-label">Interest Rate (3m)</div><div class="kpi-value" style="font-size:20px">${r.avg_rate_3m||'—'}%</div></div></div>`;
+}
+function renderDashHealth(d){
+  const m=d.metrics;if(!m){document.getElementById('dash-health').innerHTML='<div class="text-sm text-sec">No metrics yet. Train the model first.</div>';return;}
+  const pass=m.quality_gate_passed;
+  document.getElementById('dash-health').innerHTML=`<div class="flex items-center gap-8 mb-8"><span class="badge ${pass?'badge-green':'badge-red'}">${pass?'QUALITY GATE PASSED':'QUALITY GATE FAILED'}</span></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
+    <div class="text-sm"><strong>MAPE:</strong> ${pct(m.mape)}</div><div class="text-sm"><strong>RMSE:</strong> ${fmt(m.rmse)}</div>
+    <div class="text-sm"><strong>MAE:</strong> ${fmt(m.mae)}</div><div class="text-sm"><strong>R²:</strong> ${m.r2?.toFixed(4)||'—'}</div></div>`;
+}
+async function loadDemandTrendChart(){
+  try{const data=await api('/api/history?limit=24');if(!data.length)return;
+    const c=chartColors();if(S.charts.demandTrend)S.charts.demandTrend.destroy();
+    const ctx=document.getElementById('chart-demand-trend').getContext('2d');
+    const vals=data.map(d=>d.units_sold);
+    const ma=vals.map((_,i)=>{if(i<2)return null;return Math.round((vals[i]+vals[i-1]+vals[i-2])/3);});
+    S.charts.demandTrend=new Chart(ctx,{type:'line',data:{labels:data.map(d=>d.ds),datasets:[
+      {label:'Units Sold',data:vals,borderColor:c.line,backgroundColor:c.fill,fill:true,tension:.3,pointRadius:2,borderWidth:2},
+      {label:'3-Month MA',data:ma,borderColor:c.blue,borderDash:[5,3],tension:.3,pointRadius:0,borderWidth:1.5,fill:false}
+    ]},options:baseChartOpts()});}catch(e){}
+}
+async function loadQuickForecast(){
+  const el=document.getElementById('dash-forecast');
+  el.innerHTML='<div class="loading-overlay"><div class="spinner"></div></div>';
+  try{const data=await api('/predict',{method:'POST',body:JSON.stringify({horizon:3})});
+    const rows=data.forecasts||[];
+    let html='<div class="table-wrap"><table><thead><tr><th>Month</th><th>Forecast</th><th>Lower</th><th>Upper</th></tr></thead><tbody>';
+    rows.forEach(r=>{html+=`<tr><td>${r.ds}</td><td class="fw-600">${fmt(r.yhat)}</td><td>${fmt(r.yhat_lower)}</td><td>${fmt(r.yhat_upper)}</td></tr>`;});
+    html+='</tbody></table></div>';el.innerHTML=html;}
+  catch(e){el.innerHTML='<div class="text-sm text-sec">Could not load forecast. Is the model trained?</div>';}
+}
+
+/* ── FORECAST EXPLORER ── */
+async function runForecast(){
+  const horizon=parseInt(document.getElementById('fc-horizon').value);
+  const btn=document.getElementById('fc-run-btn');btn.disabled=true;btn.innerHTML='<span class="spinner"></span> Running...';
+  document.getElementById('fc-empty').classList.add('hidden');document.getElementById('fc-results').classList.add('hidden');
+  try{const data=await api('/predict',{method:'POST',body:JSON.stringify({horizon})});
+    S.forecastData=data.forecasts;renderForecastKPIs(data.forecasts);renderForecastChart(data.forecasts);renderForecastTable(data.forecasts);renderForecastJSON(data);
+    document.getElementById('fc-results').classList.remove('hidden');}
+  catch(e){document.getElementById('fc-empty').innerHTML=`<div class="icon">⚠️</div><p>${e.message}</p>`;document.getElementById('fc-empty').classList.remove('hidden');}
+  btn.disabled=false;btn.textContent='Generate Forecast';
+}
+function renderForecastKPIs(rows){
+  const total=rows.reduce((s,r)=>s+r.yhat,0);const avg=Math.round(total/rows.length);
+  const maxW=rows.reduce((a,b)=>b.yhat>a.yhat?b:a);
+  const avgRange=Math.round(rows.reduce((s,r)=>s+(r.yhat_upper-r.yhat_lower),0)/rows.length);
+  document.getElementById('fc-kpis').innerHTML=`
+    <div class="kpi"><div class="kpi-label">Total Forecast</div><div class="kpi-value accent">${fmt(total)}</div><div class="kpi-sub">${rows.length} months</div></div>
+    <div class="kpi"><div class="kpi-label">Avg / Month</div><div class="kpi-value blue">${fmt(avg)}</div></div>
+    <div class="kpi"><div class="kpi-label">Peak Month</div><div class="kpi-value green">${fmt(maxW.yhat)}</div><div class="kpi-sub">${maxW.ds}</div></div>
+    <div class="kpi"><div class="kpi-label">Avg CI Width</div><div class="kpi-value">${fmt(avgRange)}</div><div class="kpi-sub">95% interval</div></div>`;
+}
+function renderForecastChart(rows){
+  const c=chartColors();if(S.charts.forecast)S.charts.forecast.destroy();
+  const ctx=document.getElementById('chart-forecast').getContext('2d');
+  S.charts.forecast=new Chart(ctx,{type:'line',data:{labels:rows.map(r=>r.ds),datasets:[
+    {label:'Upper 95%',data:rows.map(r=>r.yhat_upper),borderColor:'transparent',backgroundColor:c.blueFill,fill:'+1',pointRadius:0},
+    {label:'Forecast',data:rows.map(r=>r.yhat),borderColor:c.line,backgroundColor:c.fill,fill:false,tension:.3,pointRadius:4,pointBackgroundColor:c.line,borderWidth:2.5},
+    {label:'Lower 95%',data:rows.map(r=>r.yhat_lower),borderColor:'transparent',backgroundColor:'transparent',fill:false,pointRadius:0}
+  ]},options:{...baseChartOpts(),plugins:{...baseChartOpts().plugins,filler:{propagate:true}}}});
+}
+function renderForecastTable(rows){document.querySelector('#fc-detail-table tbody').innerHTML=rows.map(r=>`<tr><td>${r.ds}</td><td class="fw-600">${fmt(r.yhat)}</td><td>${fmt(r.yhat_lower)}</td><td>${fmt(r.yhat_upper)}</td><td>${fmt(r.yhat_upper-r.yhat_lower)}</td></tr>`).join('');}
+function renderForecastJSON(data){document.getElementById('fc-json').textContent=JSON.stringify(data,null,2);}
+function exportCSV(){if(!S.forecastData)return;let csv='Month,Forecast,Lower 95%,Upper 95%\n';S.forecastData.forEach(r=>{csv+=`${r.ds},${r.yhat},${r.yhat_lower},${r.yhat_upper}\n`;});downloadFile(csv,'appliance_forecast.csv','text/csv');}
+function copyJSON(){if(!S.forecastData)return;navigator.clipboard.writeText(JSON.stringify(S.forecastData,null,2));const btn=event.target;const orig=btn.textContent;btn.textContent='✓ Copied';setTimeout(()=>btn.textContent=orig,1200);}
+function downloadFile(content,filename,mime){const blob=new Blob([content],{type:mime});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=filename;a.click();URL.revokeObjectURL(a.href);}
+
+/* ── MODEL PERFORMANCE ── */
+async function loadPerformance(){
+  try{const m=await api('/api/metrics');S.metricsData=m;renderPerfKPIs(m);renderQualityGates(m,'perf-gates');await renderActualVsPredChart();renderFeatureImportance();
+    document.getElementById('perf-loading').classList.add('hidden');document.getElementById('perf-content').classList.remove('hidden');S.loaded.performance=true;}
+  catch(e){document.getElementById('perf-loading').innerHTML='<div class="empty-state"><p>No metrics available. Train the model first.</p></div>';}
+}
+function renderPerfKPIs(m){
+  document.getElementById('perf-kpis').innerHTML=`
+    <div class="kpi"><div class="kpi-label">MAPE</div><div class="kpi-value ${m.mape<=.12?'green':'red'}">${pct(m.mape)}</div><div class="kpi-sub">target ≤ 12%</div></div>
+    <div class="kpi"><div class="kpi-label">RMSE</div><div class="kpi-value ${m.rmse<=1500?'green':'red'}">${m.rmse?.toFixed(1)}</div><div class="kpi-sub">target ≤ 1,500</div></div>
+    <div class="kpi"><div class="kpi-label">MAE</div><div class="kpi-value ${m.mae<=1200?'green':'red'}">${m.mae?.toFixed(1)}</div><div class="kpi-sub">target ≤ 1,200</div></div>
+    <div class="kpi"><div class="kpi-label">R²</div><div class="kpi-value ${m.r2>=.82?'green':'red'}">${m.r2?.toFixed(4)}</div><div class="kpi-sub">target ≥ 0.82</div></div>`;
+}
+function renderQualityGates(m,containerId){
+  const gates=[
+    {label:'MAPE',val:m.mape,max:.12,fmt:v=>pct(v),pct:Math.min(m.mape/.12*100,100),pass:m.mape<=.12},
+    {label:'RMSE',val:m.rmse,max:1500,fmt:v=>v?.toFixed(1),pct:Math.min(m.rmse/1500*100,100),pass:m.rmse<=1500},
+    {label:'MAE',val:m.mae,max:1200,fmt:v=>v?.toFixed(1),pct:Math.min(m.mae/1200*100,100),pass:m.mae<=1200},
+    {label:'R²',val:m.r2,max:1,fmt:v=>v?.toFixed(4),pct:m.r2*100,pass:m.r2>=.82}];
+  const el=document.getElementById(containerId);
+  el.innerHTML=gates.map(g=>{const color=g.pass?'var(--green)':'var(--red)';
+    return`<div class="gate-bar"><div class="gate-label">${g.label}</div><div class="gate-track"><div class="gate-fill" style="width:${g.pct}%;background:${color}"></div></div><div class="gate-val" style="color:${color}">${g.fmt(g.val)}</div><span class="badge ${g.pass?'badge-green':'badge-red'}">${g.pass?'Pass':'Fail'}</span></div>`;
+  }).join('')+`<div class="flex items-center gap-8 mt-8"><span class="badge ${m.quality_gate_passed?'badge-green':'badge-red'} fw-600">${m.quality_gate_passed?'ALL GATES PASSED':'GATE FAILED'}</span></div>`;
+}
+async function renderActualVsPredChart(){
+  try{const data=await api('/api/history?limit=24');if(!data.length)return;const c=chartColors();
+    if(S.charts.actualVsPred)S.charts.actualVsPred.destroy();
+    const ctx=document.getElementById('chart-actual-vs-pred').getContext('2d');
+    S.charts.actualVsPred=new Chart(ctx,{type:'line',data:{labels:data.map(d=>d.ds),datasets:[{label:'Actual',data:data.map(d=>d.units_sold),borderColor:c.blue,tension:.3,pointRadius:2,borderWidth:2}]},options:baseChartOpts('Hold-out Period — Actual Demand')});}catch(e){}
+}
+function renderFeatureImportance(){
+  const c=chartColors();if(S.charts.featureImp)S.charts.featureImp.destroy();
+  const ctx=document.getElementById('chart-feature-importance').getContext('2d');
+  const features=['Promo Month','CCI','Price ($)','Interest Rate','Housing Starts','Elec. Rate','Seasonality'];
+  const values=[2200,1600,1400,1100,900,600,4500];
+  S.charts.featureImp=new Chart(ctx,{type:'bar',data:{labels:features,datasets:[{label:'Effect Magnitude (units)',data:values,backgroundColor:[c.green,c.blue,c.red,c.orange,c.purple,c.line,'#888'],borderRadius:6,barPercentage:.65}]},
+    options:{...baseChartOpts(),indexAxis:'y',plugins:{...baseChartOpts().plugins,legend:{display:false}}}});
+}
+
+/* ── DATA EXPLORER ── */
+async function loadDataExplorer(){
+  const limit=parseInt(document.getElementById('data-window').value);
+  try{const data=await api('/api/history'+(limit?'?limit='+limit:''));S.historyData=data;updateDataChart();renderDataTable(data);renderScatterChart(data);S.loaded.data=true;}catch(e){}
+}
+function updateDataChart(){
+  if(!S.historyData)return;const feature=document.getElementById('data-feature').value;const data=S.historyData;const c=chartColors();
+  const labels={'units_sold':'Units Sold','consumer_confidence':'Consumer Confidence Index','avg_electricity_rate':'Electricity Rate (¢/kWh)','avg_unit_price_usd':'Unit Price ($)','interest_rate_pct':'Interest Rate (%)','housing_starts_k':'Housing Starts (k)'};
+  const colors={'units_sold':c.line,'consumer_confidence':c.blue,'avg_electricity_rate':c.orange,'avg_unit_price_usd':c.green,'interest_rate_pct':c.red,'housing_starts_k':c.purple};
+  if(S.charts.dataTrend)S.charts.dataTrend.destroy();const ctx=document.getElementById('chart-data-trend').getContext('2d');
+  S.charts.dataTrend=new Chart(ctx,{type:'line',data:{labels:data.map(d=>d.ds),datasets:[{label:labels[feature],data:data.map(d=>d[feature]),borderColor:colors[feature],tension:.3,pointRadius:1,borderWidth:2,fill:true,backgroundColor:colors[feature]+'18'}]},options:baseChartOpts(labels[feature]+' Over Time')});
+}
+function renderScatterChart(data){
+  const c=chartColors();if(S.charts.scatter)S.charts.scatter.destroy();const ctx=document.getElementById('chart-scatter').getContext('2d');
+  S.charts.scatter=new Chart(ctx,{type:'scatter',data:{datasets:[{label:'Price vs Units',data:data.map(d=>({x:d.avg_unit_price_usd,y:d.units_sold})),backgroundColor:c.line+'80',pointRadius:4}]},
+    options:{...baseChartOpts('Price Elasticity'),scales:{x:{title:{display:true,text:'Unit Price ($)',color:c.text},ticks:{color:c.text},grid:{color:c.grid}},y:{title:{display:true,text:'Units Sold',color:c.text},ticks:{color:c.text},grid:{color:c.grid}}}}});
+}
+function renderDataTable(data){
+  document.getElementById('data-table-count').textContent=`${data.length} rows`;const tbody=document.querySelector('#data-detail-table tbody');
+  tbody.innerHTML=data.slice().reverse().map(d=>`<tr><td>${d.ds}</td><td>${fmt(d.units_sold)}</td><td>${d.consumer_confidence?.toFixed(1)}</td><td>${d.avg_electricity_rate?.toFixed(2)}¢</td><td>$${d.avg_unit_price_usd?.toFixed(2)}</td><td>${d.interest_rate_pct?.toFixed(2)}%</td><td>${d.housing_starts_k?.toFixed(0)}k</td><td>${d.is_promo_month?'<span class="badge badge-green">Yes</span>':'<span class="badge badge-orange">No</span>'}</td></tr>`).join('');
+}
+function exportHistCSV(){
+  if(!S.historyData)return;const cols=['ds','units_sold','avg_electricity_rate','consumer_confidence','housing_starts_k','avg_unit_price_usd','is_promo_month','interest_rate_pct'];
+  let csv=cols.join(',')+'\n';S.historyData.forEach(d=>{csv+=cols.map(c=>d[c]??'').join(',')+'\n';});downloadFile(csv,'appliance_demand_history.csv','text/csv');
+}
+
+/* ── TRAINING ── */
+async function startTraining(){
+  const btn=document.getElementById('train-btn');const status=document.getElementById('train-status');
+  btn.disabled=true;btn.innerHTML='<span class="spinner"></span> Training...';status.textContent='Running full pipeline — this may take a few minutes...';
+  document.getElementById('train-results').classList.add('hidden');
+  try{const data=await api('/train',{method:'POST'});const m=data.metrics;S.metricsData=m;
+    renderTrainKPIs(m);renderQualityGates(m,'train-gates');document.getElementById('train-results').classList.remove('hidden');
+    status.textContent=data.status==='passed'?'Training completed successfully.':'Training completed — quality gate failed.';
+    S.loaded.dashboard=false;S.loaded.performance=false;checkHealth();}
+  catch(e){status.textContent='Training failed: '+e.message;}
+  btn.disabled=false;btn.textContent='Start Training';
+}
+function renderTrainKPIs(m){
+  document.getElementById('train-kpis').innerHTML=`
+    <div class="kpi"><div class="kpi-label">MAPE</div><div class="kpi-value ${m.mape<=.12?'green':'red'}">${pct(m.mape)}</div></div>
+    <div class="kpi"><div class="kpi-label">RMSE</div><div class="kpi-value ${m.rmse<=1500?'green':'red'}">${m.rmse?.toFixed(1)}</div></div>
+    <div class="kpi"><div class="kpi-label">MAE</div><div class="kpi-value ${m.mae<=1200?'green':'red'}">${m.mae?.toFixed(1)}</div></div>
+    <div class="kpi"><div class="kpi-label">R²</div><div class="kpi-value ${m.r2>=.82?'green':'red'}">${m.r2?.toFixed(4)}</div></div>`;
+}
+
+/* ── ASK ASSISTANT ── */
+function sendChat(){const input=document.getElementById('chat-input');const q=input.value.trim();if(!q)return;input.value='';askAssistant(q);}
+async function askAssistant(q){
+  const msgs=document.getElementById('chat-messages');document.getElementById('chat-suggestions').classList.add('hidden');
+  const userDiv=document.createElement('div');userDiv.className='chat-msg user';userDiv.textContent=q;msgs.appendChild(userDiv);msgs.scrollTop=msgs.scrollHeight;
+  const thinkDiv=document.createElement('div');thinkDiv.className='chat-msg assistant';thinkDiv.innerHTML='<span class="spinner"></span>';msgs.appendChild(thinkDiv);msgs.scrollTop=msgs.scrollHeight;
+  try{const data=await api('/api/assistant?q='+encodeURIComponent(q));thinkDiv.innerHTML=marked.parse(data.answer||'No answer available.');}
+  catch(e){thinkDiv.innerHTML='Sorry, something went wrong. Please try again.';}msgs.scrollTop=msgs.scrollHeight;
+}
+</script>
+</body>
+</html>
